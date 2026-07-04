@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星澜图书智能管理系统 - Nova Library</title>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+    <!-- 背景流光特效 -->
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+    <div class="bg-glow-3"></div>
+
+    <div id="app" class="app-container" v-cloak>
+        <!-- 左侧边栏导航 -->
+        <aside class="sidebar" :class="{ open: isSidebarOpen }">
+            <div class="sidebar-brand">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="brand-text">
+                    <h2>星澜图书</h2>
+                    <span>Nova Library</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <a href="#dashboard" class="menu-item" :class="{ active: currentTab === 'dashboard' }" @click="switchTab('dashboard')">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>数据仪表盘</span>
+                </a>
+                <a href="#books" class="menu-item" :class="{ active: currentTab === 'books' }" @click="switchTab('books')">
+                    <i class="fa-solid fa-book"></i>
+                    <span>图书资源管理</span>
+                </a>
+                <a href="#readers" class="menu-item" :class="{ active: currentTab === 'readers' }" @click="switchTab('readers')">
+                    <i class="fa-solid fa-users"></i>
+                    <span>读者档案管理</span>
+                </a>
+                <a href="#borrowings" class="menu-item" :class="{ active: currentTab === 'borrowings' }" @click="switchTab('borrowings')">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    <span>借阅业务管理</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="admin-card">
+                    <div class="admin-avatar">
+                        <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Felix" alt="Admin Avatar">
+                    </div>
+                    <div class="admin-info">
+                        <h4>系统管理员</h4>
+                        <span>在线 (Admin)</span>
+                    </div>
+                </div>
+                <button class="logout-btn" title="退出系统" @click="handleLogout">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 右侧内容区 -->
+        <main class="main-content">
+            <!-- 顶部栏 -->
+            <header class="top-bar">
+                <div class="toggle-sidebar-btn" id="toggleSidebar" @click="isSidebarOpen = !isSidebarOpen">
+                    <i class="fa-solid fa-bars"></i>
+                </div>
+                <div class="page-title">
+                    <h1>{{ currentTabTitle }}</h1>
+                    <div class="breadcrumb">
+                        <span>控制台</span> <i class="fa-solid fa-chevron-right"></i> <span>{{ currentTabTitle }}</span>
+                    </div>
+                </div>
+                <div class="top-bar-right">
+                    <div class="system-time">{{ systemTime }}</div>
+                    <div class="notification-bell">
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="badge" v-if="unreadNotificationsCount > 0">{{ unreadNotificationsCount }}</span>
+                        <!-- 通知下拉框 -->
+                        <div class="notification-dropdown">
+                            <div class="dropdown-header">
+                                <h3>系统通知</h3>
+                                <span class="mark-read" @click="markAllNotificationsAsRead">全部已读</span>
+                            </div>
+                            <ul class="notification-list">
+                                <li v-for="noti in notifications" :key="noti.id" :class="{ unread: !noti.read }" @click="markNotiRead(noti)">
+                                    <div class="noti-icon" :class="noti.type">
+                                        <i :class="notiIconClass(noti.type)"></i>
+                                    </div>
+                                    <div class="noti-content">
+                                        <p>{{ noti.message }}</p>
+                                        <span class="noti-time">{{ noti.time }}</span>
+                                    </div>
+                                </li>
+                                <li v-if="notifications.length === 0" class="empty-noti">暂无系统通知</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="user-profile">
+                        <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Felix" alt="User Avatar">
+                    </div>
+                </div>
+            </header>
+
+            <!-- 页面内容主体 -->
+            <div class="content-body">
+                
+                <!-- 1. 数据仪表盘 Section -->
+                <section id="dashboard" class="page-section" :class="{ active: currentTab === 'dashboard' }">
+                    <!-- 指标卡片网格 -->
+                    <div class="metrics-grid">
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon cyan-gradient">
+                                <i class="fa-solid fa-tags"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">图书种类</span>
+                                <span class="metric-value">{{ stats.summary.book_types_count || 0 }} 种</span>
+                                <span class="metric-trend up"><i class="fa-solid fa-caret-up"></i> 馆藏丰富</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon purple-gradient">
+                                <i class="fa-solid fa-book-bookmark"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">馆藏总量</span>
+                                <span class="metric-value">{{ stats.summary.total_stock || 0 }} 册</span>
+                                <span class="metric-trend up"><i class="fa-solid fa-caret-up"></i> 资产总计</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon green-gradient">
+                                <i class="fa-solid fa-circle-check"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">在馆可用</span>
+                                <span class="metric-value text-success">{{ stats.summary.total_available || 0 }} 册</span>
+                                <span class="metric-trend up"><i class="fa-solid fa-caret-up"></i> 可供借阅</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon orange-gradient">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">注册读者</span>
+                                <span class="metric-value">{{ stats.summary.total_readers || 0 }} 人</span>
+                                <span class="metric-trend up"><i class="fa-solid fa-caret-up"></i> 读者总数</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon red-gradient">
+                                <i class="fa-solid fa-hand-holding-hand"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">当前借出</span>
+                                <span class="metric-value text-warning">{{ stats.summary.active_borrow_records || 0 }} 册</span>
+                                <span class="metric-trend warning"><i class="fa-solid fa-circle-exclamation"></i> 借阅中</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass-card">
+                            <div class="metric-icon cyan-gradient">
+                                <i class="fa-solid fa-chart-line"></i>
+                            </div>
+                            <div class="card-data">
+                                <span class="metric-title">累计借阅</span>
+                                <span class="metric-value">{{ stats.summary.total_borrow_records || 0 }} 次</span>
+                                <span class="metric-trend up"><i class="fa-solid fa-caret-up"></i> 借阅频次</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 图表区 -->
+                    <div class="dashboard-grid">
+                        <div class="chart-container glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-chart-area"></i> 最近借阅走势 (最近几笔借书记录)</h3>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="trendChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-container glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-chart-pie"></i> 图书分类占比</h3>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="pieChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 仪表盘底部网格 -->
+                    <div class="dashboard-bottom-grid">
+                        <!-- 快捷操作 -->
+                        <div class="quick-actions glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-bolt"></i> 快捷业务办理</h3>
+                            </div>
+                            <div class="quick-actions-body">
+                                <button class="action-btn cyan-btn" @click="openBorrowModal">
+                                    <i class="fa-solid fa-exchange-alt"></i> 新建图书借出登记
+                                </button>
+                                <button class="action-btn purple-btn" @click="openReturnModal">
+                                    <i class="fa-solid fa-arrow-rotate-left"></i> 一键还书确认办理
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 最新借阅动态 -->
+                        <div class="recent-activities glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-clock-rotate-left"></i> 最新借阅动态</h3>
+                            </div>
+                            <div class="activity-timeline">
+                                <div class="timeline-item" v-for="act in stats.recent_activities" :key="act.id">
+                                    <div class="timeline-avatar">
+                                        <img :src="'https://api.dicebear.com/7.x/initials/svg?seed=' + act.reader_name" alt="Avatar">
+                                    </div>
+                                    <div class="timeline-content">
+                                        <p>
+                                            读者 <strong>{{ act.reader_name }}</strong> 
+                                            <span v-if="act.status === 'borrowed'">借阅了图书</span>
+                                            <span v-else class="text-success">归还了图书</span>
+                                            《{{ act.book_title }}》
+                                        </p>
+                                        <span class="timeline-time">{{ act.borrow_date }}</span>
+                                    </div>
+                                </div>
+                                <div class="timeline-item empty-activity" v-if="!stats.recent_activities || stats.recent_activities.length === 0">
+                                    <div class="timeline-content">
+                                        <p class="text-muted">暂无最近借阅动态</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. 图书管理 Section -->
+                <section id="books" class="page-section" :class="{ active: currentTab === 'books' }">
+                    <div class="toolbar glass-card">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" v-model="bookSearchQuery" placeholder="输入书名、作者、ISBN进行搜索...">
+                        </div>
+                        <div class="filter-group">
+                            <select v-model="bookCategoryFilter" class="glass-select">
+                                <option value="">所有分类</option>
+                                <option value="文学">文学</option>
+                                <option value="科技">科技</option>
+                                <option value="历史">历史</option>
+                                <option value="艺术">艺术</option>
+                                <option value="哲学">哲学</option>
+                                <option value="经管">经管</option>
+                            </select>
+                            <select v-model="bookStatusFilter" class="glass-select">
+                                <option value="">全部状态</option>
+                                <option value="available">可借阅</option>
+                                <option value="borrowed">已借完</option>
+                            </select>
+                        </div>
+                        <button class="gradient-btn green-gradient" @click="openBookModal()">
+                            <i class="fa-solid fa-plus"></i> 添加新图书
+                        </button>
+                    </div>
+
+                    <!-- 图书网格展示 -->
+                    <div class="books-grid">
+                        <div class="book-card glass-card" v-for="book in filteredBooks" :key="book.id">
+                            <div class="book-badge">{{ book.category || '其它' }}</div>
+                            <div class="book-cover-wrapper">
+                                <img class="book-cover-img" :src="book.cover_url || 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=300&auto=format&fit=crop&q=80'" alt="Book Cover">
+                                <div class="book-overlay">
+                                    <button class="overlay-btn" @click="openBookModal(book)">
+                                        <i class="fa-solid fa-pen-to-square"></i> 编辑图书
+                                    </button>
+                                    <button class="overlay-btn btn-delete" @click="deleteBook(book.id)">
+                                        <i class="fa-solid fa-trash"></i> 删除图书
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="book-info">
+                                <h4 class="book-title" :title="book.title">{{ book.title }}</h4>
+                                <span class="book-author">作者: {{ book.author }}</span>
+                                <div class="stock-status">
+                                    <div class="stock-text">
+                                        <span>在馆数量: {{ book.available }} / {{ book.stock }} 册</span>
+                                        <span v-if="book.available === 0" class="text-danger">已借空</span>
+                                        <span v-else class="text-success">可借</span>
+                                    </div>
+                                    <div class="stock-bar">
+                                        <div class="stock-progress" :class="{ 'out-of-stock': book.available === 0 }" :style="{ width: (book.stock > 0 ? (book.available / book.stock) * 100 : 0) + '%' }"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="filteredBooks.length === 0" class="empty-list col-full text-center py-12 text-muted" style="grid-column: 1 / -1;">
+                            暂无匹配的图书资源
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. 读者管理 Section -->
+                <section id="readers" class="page-section" :class="{ active: currentTab === 'readers' }">
+                    <div class="toolbar glass-card">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" v-model="readerSearchQuery" placeholder="输入姓名、电话搜索...">
+                        </div>
+                        <button class="gradient-btn purple-gradient" @click="openReaderModal()">
+                            <i class="fa-solid fa-plus"></i> 添加新读者
+                        </button>
+                    </div>
+
+                    <!-- 读者表格 -->
+                    <div class="table-container glass-card">
+                        <table class="glass-table">
+                            <thead>
+                                <tr>
+                                    <th>卡号ID</th>
+                                    <th>姓名</th>
+                                    <th>电话</th>
+                                    <th>电子邮箱</th>
+                                    <th>状态</th>
+                                    <th>注册时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="reader in filteredReaders" :key="reader.id">
+                                    <td>{{ reader.id }}</td>
+                                    <td><strong>{{ reader.name }}</strong></td>
+                                    <td>{{ reader.phone }}</td>
+                                    <td>{{ reader.email || '-' }}</td>
+                                    <td>
+                                        <span class="badge-pill badge-success">正常启用</span>
+                                    </td>
+                                    <td>{{ reader.join_date }}</td>
+                                    <td>
+                                        <button class="action-icon-btn btn-edit-inline" title="编辑信息" @click="openReaderModal(reader)">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <button class="action-icon-btn btn-delete-inline" title="注销读者" @click="deleteReader(reader.id)">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredReaders.length === 0">
+                                    <td colspan="7" class="text-center text-muted">暂无匹配的读者档案</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 4. 借阅管理 Section -->
+                <section id="borrowings" class="page-section" :class="{ active: currentTab === 'borrowings' }">
+                    <div class="toolbar glass-card">
+                        <div class="search-box">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" v-model="borrowSearchQuery" placeholder="搜索书名、借阅人、电话...">
+                        </div>
+                        <div class="filter-group">
+                            <select v-model="borrowStatusFilter" class="glass-select">
+                                <option value="">所有记录</option>
+                                <option value="borrowed">借阅中</option>
+                                <option value="returned">已归还</option>
+                            </select>
+                        </div>
+                        <button class="gradient-btn orange-gradient" @click="openBorrowModal">
+                            <i class="fa-solid fa-exchange-alt"></i> 新建借阅登记
+                        </button>
+                    </div>
+
+                    <!-- 借阅表格 -->
+                    <div class="table-container glass-card">
+                        <table class="glass-table">
+                            <thead>
+                                <tr>
+                                    <th>记录ID</th>
+                                    <th>图书信息</th>
+                                    <th>借阅人</th>
+                                    <th>电话号码</th>
+                                    <th>借出日期</th>
+                                    <th>归还日期</th>
+                                    <th>当前状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="record in filteredBorrows" :key="record.id">
+                                    <td>{{ record.id }}</td>
+                                    <td><strong>《{{ record.book_title }}》</strong><br><small class="text-muted">ISBN: {{ record.book_isbn }}</small></td>
+                                    <td><strong>{{ record.reader_name }}</strong></td>
+                                    <td>{{ record.reader_phone }}</td>
+                                    <td>{{ record.borrow_date }}</td>
+                                    <td>{{ record.return_date || '-' }}</td>
+                                    <td>
+                                        <span class="badge-pill" :class="record.status === 'borrowed' ? 'badge-warning' : 'badge-success'">
+                                            {{ record.status === 'borrowed' ? '借阅中' : '已归还' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button v-if="record.status === 'borrowed'" class="gradient-btn green-gradient" style="padding: 6px 12px; font-size: 11px; display: inline-block; width: auto;" @click="openReturnModal(record)">
+                                            办理归还
+                                        </button>
+                                        <span v-else class="text-muted">-</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredBorrows.length === 0">
+                                    <td colspan="8" class="text-center text-muted">暂无借阅流水记录</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+
+        <!-- ==================== 模态弹窗区域 ==================== -->
+        
+        <!-- 1. 图书编辑/新增模态窗 -->
+        <div class="modal" :class="{ active: modals.book }">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h3>{{ editingBookId ? '编辑图书' : '添加新图书' }}</h3>
+                    <button class="close-btn" @click="closeModal('book')">&times;</button>
+                </div>
+                <form @submit.prevent="submitBook">
+                    <div class="form-grid">
+                        <div class="form-group col-2">
+                            <label>图书名称 <span class="required">*</span></label>
+                            <input type="text" v-model="bookForm.title" required placeholder="请输入书名">
+                        </div>
+                        <div class="form-group">
+                            <label>著者名称 <span class="required">*</span></label>
+                            <input type="text" v-model="bookForm.author" required placeholder="请输入作者姓名">
+                        </div>
+                        <div class="form-group">
+                            <label>ISBN 书号 <span class="required">*</span></label>
+                            <input type="text" v-model="bookForm.isbn" required placeholder="请输入13位ISBN">
+                        </div>
+                        <div class="form-group">
+                            <label>图书分类 <span class="required">*</span></label>
+                            <select v-model="bookForm.category" required>
+                                <option value="">请选择分类</option>
+                                <option value="文学">文学</option>
+                                <option value="科技">科技</option>
+                                <option value="历史">历史</option>
+                                <option value="艺术">艺术</option>
+                                <option value="哲学">哲学</option>
+                                <option value="经管">经管</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>出版日期 (或年份)</label>
+                            <input type="text" v-model="bookForm.publish_date" placeholder="如：2023-01-01 或 2023">
+                        </div>
+                        <div class="form-group">
+                            <label>馆藏数量 <span class="required">*</span></label>
+                            <input type="number" v-model="bookForm.stock" min="1" required placeholder="总册数">
+                        </div>
+                        <div class="form-group col-2">
+                            <label>封面图片链接</label>
+                            <input type="url" v-model="bookForm.cover_url" placeholder="https://images.unsplash.com/... (选填)">
+                        </div>
+                        <div class="form-group col-2">
+                            <label>图书简介</label>
+                            <textarea v-model="bookForm.description" rows="3" placeholder="简要描述图书内容..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @click="closeModal('book')">取消</button>
+                        <button type="submit" class="btn btn-primary cyan-gradient">保存提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. 读者编辑/新增模态窗 -->
+        <div class="modal" :class="{ active: modals.reader }">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h3>{{ editingReaderId ? '编辑读者信息' : '添加新读者' }}</h3>
+                    <button class="close-btn" @click="closeModal('reader')">&times;</button>
+                </div>
+                <form @submit.prevent="submitReader">
+                    <div class="form-grid">
+                        <div class="form-group col-2">
+                            <label>读者姓名 <span class="required">*</span></label>
+                            <input type="text" v-model="readerForm.name" required placeholder="请输入真实姓名">
+                        </div>
+                        <div class="form-group">
+                            <label>电话号码 <span class="required">*</span></label>
+                            <input type="tel" v-model="readerForm.phone" required placeholder="请输入11位手机号">
+                        </div>
+                        <div class="form-group">
+                            <label>电子邮箱</label>
+                            <input type="email" v-model="readerForm.email" placeholder="name@example.com">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @click="closeModal('reader')">取消</button>
+                        <button type="submit" class="btn btn-primary purple-gradient">保存提交</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3. 新建借阅登记模态窗 -->
+        <div class="modal" :class="{ active: modals.borrow }">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h3>新建图书借阅登记</h3>
+                    <button class="close-btn" @click="closeModal('borrow')">&times;</button>
+                </div>
+                <form @submit.prevent="submitBorrow">
+                    <div class="form-grid">
+                        <div class="form-group col-2">
+                            <label>选择图书 <span class="required">*</span></label>
+                            <select v-model="borrowForm.book_id" required class="glass-select" style="width: 100%; border-radius: 8px;">
+                                <option value="">-- 请选择要借出的图书 (有库存) --</option>
+                                <option v-for="book in availableBooksForBorrow" :key="book.id" :value="book.id">
+                                    《{{ book.title }}》 (可用库存: {{ book.available }}册, 作者: {{ book.author }})
+                                </option>
+                            </select>
+                        </div>
+                        <div class="form-group col-2">
+                            <label>选择借阅人 <span class="required">*</span></label>
+                            <select v-model="borrowForm.reader_id" required class="glass-select" style="width: 100%; border-radius: 8px;">
+                                <option value="">-- 请选择借阅人 --</option>
+                                <option v-for="reader in readers" :key="reader.id" :value="reader.id">
+                                    {{ reader.name }} (电话: {{ reader.phone }})
+                                </option>
+                            </select>
+                        </div>
+                        <div class="form-group col-2">
+                            <label>借出日期</label>
+                            <input type="date" v-model="borrowForm.borrow_date" required style="width: 100%;">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @click="closeModal('borrow')">取消</button>
+                        <button type="submit" class="btn btn-primary orange-gradient">确认借出</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 4. 快捷归还确认模态窗 -->
+        <div class="modal" :class="{ active: modals.return }">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <h3>还书确认办理</h3>
+                    <button class="close-btn" @click="closeModal('return')">&times;</button>
+                </div>
+                <form @submit.prevent="submitReturn">
+                    <div class="form-grid">
+                        <div class="form-group col-2">
+                            <label>选择要归还的借阅记录 <span class="required">*</span></label>
+                            <select v-model="selectedReturnRecordId" required class="glass-select" style="width: 100%; border-radius: 8px;" @change="updateReturnInfo">
+                                <option value="">-- 请选择当前借阅中的记录 --</option>
+                                <option v-for="rec in activeBorrowRecords" :key="rec.id" :value="rec.id">
+                                    流水号: {{ rec.id }} - 《{{ rec.book_title }}》 (借阅人: {{ rec.reader_name }})
+                                </option>
+                            </select>
+                        </div>
+                        <div class="info-block col-2" v-if="selectedReturnRecord" style="background: rgba(255, 255, 255, 0.02); padding: 16px; border-radius: 8px; border: 1px solid var(--glass-border); display: block;">
+                            <p style="margin-bottom: 8px;"><strong>借阅人：</strong><span>{{ selectedReturnRecord.reader_name }}</span></p>
+                            <p style="margin-bottom: 8px;"><strong>电话号码：</strong><span>{{ selectedReturnRecord.reader_phone }}</span></p>
+                            <p style="margin-bottom: 8px;"><strong>图书信息：</strong><span>《{{ selectedReturnRecord.book_title }}》</span></p>
+                            <p style="margin-bottom: 8px;"><strong>借阅流水ID：</strong><span>{{ selectedReturnRecord.id }}</span></p>
+                            <p style="margin-bottom: 8px;"><strong>借出日期：</strong><span>{{ selectedReturnRecord.borrow_date }}</span></p>
+                            <p style="margin-bottom: 8px;"><strong>当前状态：</strong>
+                                <span class="badge-pill badge-warning">借阅中</span>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @click="closeModal('return')">取消</button>
+                        <button type="submit" class="btn btn-primary green-gradient">确认归还</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局轻量确认提示框 (Toast Container) -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
